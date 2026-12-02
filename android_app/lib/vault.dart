@@ -235,7 +235,7 @@ List<(String, double)> passwordHistory(Entry e) {
 
 class Vault {
   final String path;
-  String password;
+  String _password;
   String deviceId;
   double updatedAt;
   List<Entry> entries;
@@ -244,16 +244,29 @@ class Vault {
   /// sync), so a sync never mixes two different vaults.
   String vaultId = '';
 
-  Vault(this.path, this.password)
-    : deviceId = _uuid(),
+  /// Made once at unlock and reused by every save (see VaultKey). Dropped when
+  /// the password changes, so a save can never use the old password's key.
+  VaultKey? _key;
+  String get password => _password;
+  set password(String pw) {
+    _password = pw;
+    _key = null;
+  }
+
+  Vault(this.path, String password)
+    : _password = password,
+      deviceId = _uuid(),
       updatedAt = _now(),
       entries = [];
 
   static Vault open(String path, String password) {
     final bytes = File(path).readAsBytesSync();
-    final clear = decryptBytes(Uint8List.fromList(bytes), password);
+    final (clear, key) = decryptWithKey(Uint8List.fromList(bytes), password);
     final data = jsonDecode(utf8.decode(clear)) as Map<String, dynamic>;
     final v = Vault(path, password);
+    // An older, cheaper file gets a key at today's cost here, while unlock
+    // runs off the UI thread; the next save writes it at that cost.
+    v._key = key ?? VaultKey.fresh(password);
     v.deviceId = (data['device_id'] ?? v.deviceId) as String;
     v.updatedAt = (data['updated_at'] as num?)?.toDouble() ?? _now();
     v.vaultId = '${data['vault_id'] ?? ''}';
@@ -281,6 +294,7 @@ class Vault {
     final blob = encryptBytes(
       Uint8List.fromList(utf8.encode(jsonEncode(payload))),
       password,
+      _key ??= VaultKey.fresh(password),
     );
     // Atomic write: temp then rename.
     final tmp = File('$path.tmp');
