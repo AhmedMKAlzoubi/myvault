@@ -14,7 +14,7 @@ The vault file (`vault.dat`) is UTF‑8 JSON:
   "version": 1,
   "kdf": {
     "algo": "scrypt",
-    "n": 32768,
+    "n": 131072,
     "r": 8,
     "p": 1,
     "dklen": 32,
@@ -47,6 +47,16 @@ is wrong or the file was altered — reject it.
 
 On every save, generate a **fresh random `salt` and `nonce`**. Never reuse a
 nonce with the same key.
+
+The `salt` is 16 random bytes from the OS (`os.urandom`). It is **not secret**
+and is not the master password: it is stored openly so every vault (and every
+save) gets a different key from the same password. The master password is the
+scrypt input and is never stored anywhere.
+
+Writers use `n = 131072` (2^17), `r = 8`, `p = 1`, the OWASP minimum for scrypt
+(about 128 MiB of memory). Files written before 0.8.1 have `n = 32768` (2^15).
+Readers **must** take `n`, `r`, `p` and `dklen` from the file, never from a
+constant, so both open; the next save rewrites the file at the current cost.
 
 ## Decrypted payload
 
