@@ -123,6 +123,14 @@ def decrypt(file_bytes: bytes, password: str) -> bytes:
     except (KeyError, ValueError, TypeError, binascii.Error) as exc:
         raise VaultFormatError("The vault file is corrupt or unreadable.") from exc
 
+    # The file picks scrypt's cost, so a crafted one could ask for gigabytes of
+    # memory or hours of CPU before the password is even checked. Accept only
+    # what MyVault writes (see VAULT_FORMAT.md).
+    n = params.n
+    if not (2 ** 14 <= n <= 2 ** 20 and n & (n - 1) == 0
+            and (params.r, params.p, params.dklen) == (8, 1, 32)):
+        raise VaultFormatError("The vault file has unsupported key settings.")
+
     key = params.derive(password)
     try:
         return AESGCM(key).decrypt(nonce, data, None)

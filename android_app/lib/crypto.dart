@@ -122,6 +122,13 @@ Uint8List decryptBytes(Uint8List fileBytes, String password) {
   } catch (_) {
     throw VaultFormatException('The vault file is corrupt or unreadable.');
   }
+  // The file picks scrypt's cost, so a crafted one could ask for gigabytes of
+  // memory or hours of CPU before the password is even checked. Accept only
+  // what MyVault writes (see VAULT_FORMAT.md).
+  if (n < 1 << 14 || n > 1 << 20 || n & (n - 1) != 0 ||
+      r != 8 || p != 1 || dkLen != 32) {
+    throw VaultFormatException('The vault file has unsupported key settings.');
+  }
   final key = _deriveKey(password, salt, n, r, p, dkLen);
   try {
     return _gcm(false, key, nonce, data);
