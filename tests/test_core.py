@@ -42,6 +42,22 @@ def test_tamper_detected():
         raise AssertionError("tampering should have been detected")
 
 
+def test_absurd_scrypt_params_rejected_before_scrypt():
+    import json, time
+    env = json.loads(crypto.encrypt(b"x", "pw"))
+    env["kdf"]["n"] = 2 ** 30                                     # 1 TiB of scrypt memory if trusted
+    t = time.monotonic()
+    try:
+        crypto.decrypt(json.dumps(env).encode(), "pw")
+    except crypto.VaultFormatError:
+        pass
+    else:
+        raise AssertionError("n=2^30 should have been refused")
+    assert time.monotonic() - t < 1
+    fixture = (ROOT / "android_app" / "test_fixtures" / "fixture_vault.dat").read_bytes()
+    assert json.loads(crypto.decrypt(fixture, "test-master-123"))     # n=32768 still opens
+
+
 def test_generator_respects_policy():
     p = PasswordPolicy(length=20, use_symbols=False, use_upper=True,
                        use_lower=True, use_digits=True)

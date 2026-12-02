@@ -34,6 +34,17 @@ The vault file (`vault.dat`) is UTF‑8 JSON:
 key (32 bytes) = scrypt(password_utf8, salt, N=n, r=r, p=p, dkLen=dklen)
 ```
 
+Readers accept only these values and reject anything else as a format error
+**before** running scrypt (a crafted file could otherwise demand gigabytes of
+memory or hours of CPU before the password is even checked):
+
+| field   | accepted                                  |
+|---------|-------------------------------------------|
+| `n`     | a power of two, 2^14 ≤ n ≤ 2^20 (16384 … 1048576) |
+| `r`     | 8                                         |
+| `p`     | 1                                         |
+| `dklen` | 32                                        |
+
 ### Decrypting
 
 ```

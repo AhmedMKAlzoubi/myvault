@@ -30,6 +30,21 @@ void main() {
     );
   });
 
+  test('absurd scrypt settings are refused before scrypt runs', () {
+    final env = jsonDecode(
+      utf8.decode(encryptBytes(Uint8List.fromList([1]), 'pw')),
+    ) as Map<String, dynamic>;
+    env['kdf']['n'] = 1 << 30; // 1 TiB of scrypt memory if trusted
+    final sw = Stopwatch()..start();
+    expect(
+      () => decryptBytes(Uint8List.fromList(utf8.encode(jsonEncode(env))), 'pw'),
+      throwsA(isA<VaultFormatException>()),
+    );
+    expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
+    final fixture = File('test_fixtures/fixture_vault.dat').readAsBytesSync();
+    expect(decryptBytes(fixture, 'test-master-123'), isNotEmpty); // n=32768
+  });
+
   test('generator respects length and charset', () {
     final p = PasswordPolicy(length: 24, useSymbols: false);
     for (var i = 0; i < 50; i++) {
