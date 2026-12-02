@@ -14,7 +14,7 @@ The vault file (`vault.dat`) is UTF‑8 JSON:
   "version": 1,
   "kdf": {
     "algo": "scrypt",
-    "n": 32768,
+    "n": 131072,
     "r": 8,
     "p": 1,
     "dklen": 32,
@@ -45,8 +45,24 @@ as produced by most AES‑GCM libraries (Python `cryptography` AESGCM, Dart
 `cryptography` / PointyCastle, WebCrypto). If the tag check fails, the password
 is wrong or the file was altered — reject it.
 
-On every save, generate a **fresh random `salt` and `nonce`**. Never reuse a
-nonce with the same key.
+On every save, generate a **fresh random `nonce`**. Never reuse a nonce with
+the same key. The PC also makes a fresh `salt` (and so a fresh key) on every
+save. The phone makes one when the vault is unlocked and keeps that salt and
+key until it is locked or the master password changes, because scrypt is too
+slow there to run after every edit. Both are fine for AES-GCM with random
+96-bit nonces (NIST SP 800-38D allows up to 2^32 messages per key).
+
+The `salt` is 16 random bytes from the system's secure random generator
+(`os.urandom` on the PC, `Random.secure()` on the phone). It is **not secret**
+and is not the master password: it is stored openly so every vault gets a
+different key from the same password. The master password is the scrypt input
+and is not stored in the vault file.
+
+Writers use `n = 131072` (2^17), `r = 8`, `p = 1`, the OWASP minimum for scrypt
+(about 128 MiB of memory). Files written before 0.8.1 have `n = 32768` (2^15).
+Readers **must** take `n`, `r`, `p` and `dklen` from the file, never from a
+constant, so both open; the next save rewrites the file at the current cost (the
+phone makes the new key while unlocking, off the UI thread).
 
 ## Decrypted payload
 

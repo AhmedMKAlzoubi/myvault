@@ -53,7 +53,7 @@ root) runs a live sync between the Python PC code and this Dart code.
 
 ## Encryption
 
-Identical to the desktop app: **scrypt** (N=32768, r=8, p=1) derives the key from
+Identical to the desktop app: **scrypt** (N=2^17, r=8, p=1) derives the key from
 your master password; **AES-256-GCM** encrypts the vault. Implemented with the
 PointyCastle library so the file format matches the Python version exactly
 (`lib/crypto.dart`). See the repo's top-level `VAULT_FORMAT.md`.

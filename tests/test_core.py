@@ -95,6 +95,28 @@ def test_vault_crud_and_persistence():
             raise AssertionError("wrong password opened the vault")
 
 
+def test_old_scrypt_cost_opens_and_is_upgraded_on_save():
+    import json
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "vault.dat"
+        Vault.create(path, "pw").add(Entry(title="Old"))
+        assert json.loads(path.read_bytes())["kdf"]["n"] == 2 ** 17      # new vaults: OWASP minimum
+        # rewrite it the way versions before 0.8.1 did (N=2^15)
+        env = json.loads(path.read_bytes())
+        p = crypto.KdfParams(salt=os.urandom(16), n=2 ** 15)
+        nonce = os.urandom(12)
+        clear = crypto.decrypt(path.read_bytes(), "pw")
+        env["kdf"].update(n=p.n, salt=base64.b64encode(p.salt).decode())
+        env["cipher"].update(nonce=base64.b64encode(nonce).decode(),
+                             data=base64.b64encode(crypto.AESGCM(p.derive("pw")).encrypt(nonce, clear, None)).decode())
+        path.write_text(json.dumps(env))
+        v = Vault.open(path, "pw")                                        # old cost still opens
+        assert v.active_entries()[0].title == "Old"
+        v.add(Entry(title="New"))                                         # any save upgrades it
+        assert json.loads(path.read_bytes())["kdf"]["n"] == 2 ** 17
+        assert len(Vault.open(path, "pw").active_entries()) == 2
+
+
 def test_change_password():
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "vault.dat"

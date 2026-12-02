@@ -171,4 +171,36 @@ void main() {
 
     dir.deleteSync(recursive: true);
   });
+
+  test('an old N=2^15 vault opens, is upgraded, and saves skip scrypt', () {
+    Map kdf(String path) => jsonDecode(File(path).readAsStringSync())['kdf'];
+    Map cipher(String path) =>
+        jsonDecode(File(path).readAsStringSync())['cipher'];
+    final dir = Directory.systemTemp.createTempSync('myvault_test');
+    final path = '${dir.path}/vault.dat';
+    File('test_fixtures/fixture_vault.dat').copySync(path); // PC, N=32768
+    expect(kdf(path)['n'], 32768);
+
+    final v = Vault.open(path, 'test-master-123');
+    final count = v.entries.length;
+    v.save();
+    expect(kdf(path)['n'], 1 << 17); // upgraded on its first save
+    final salt = kdf(path)['salt'], nonce = cipher(path)['nonce'];
+    final sw = Stopwatch()..start();
+    v.save(); // reuses the key: no scrypt, so no freeze
+    expect(sw.elapsedMilliseconds, lessThan(200));
+    expect(kdf(path)['salt'], salt);
+    expect(cipher(path)['nonce'], isNot(nonce)); // GCM needs a new nonce
+    expect(Vault.open(path, 'test-master-123').entries.length, count);
+
+    v.changePassword('new-master-456'); // a new password gets a new key
+    expect(kdf(path)['salt'], isNot(salt));
+    expect(
+      () => Vault.open(path, 'test-master-123'),
+      throwsA(isA<WrongPasswordException>()),
+    );
+    expect(Vault.open(path, 'new-master-456').entries.length, count);
+
+    dir.deleteSync(recursive: true);
+  });
 }

@@ -33,9 +33,12 @@ MAGIC = "MYVAULT"
 FORMAT_VERSION = 1
 
 # scrypt cost parameters. Higher = slower to guess but slower to unlock.
-# n must be a power of 2. These give ~32 MB memory use and unlock in a fraction
-# of a second on a normal PC, while being painful to brute-force at scale.
-SCRYPT_N = 2 ** 15  # 32768
+# n must be a power of 2. N=2^17, r=8, p=1 is the OWASP minimum for scrypt:
+# ~128 MiB memory per unlock and well under a second on a normal PC.
+# Older vaults (N=2^15) still open, because decrypt() reads n from the file,
+# and are re-encrypted at this cost the next time they are saved.
+# Don't go to 2^20 (1 GiB): the phone runs scrypt in pure Dart.
+SCRYPT_N = 2 ** 17  # 131072
 SCRYPT_R = 8
 SCRYPT_P = 1
 KEY_LEN = 32        # 256-bit AES key

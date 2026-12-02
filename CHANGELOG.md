@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Stronger protection for a stolen vault file.** The master password is now stretched with scrypt at N=2^17 (the OWASP minimum, ~128 MiB per unlock) instead of 2^15, so guessing it from a copied vault file costs about 4 times more. Older vaults still open, and each is upgraded the next time it's saved, on the PC and the phone.
+- **Saving on the phone no longer pauses the app.** The phone used to re-run scrypt (slow on purpose) after every edit; now it does that once when you unlock and keeps the key until you lock.
+
 ## 0.8.0 (6 October 2026)
 
 - **Several vaults** (Windows and Android), such as Work, Home and Others, each a separate encrypted file with its own master password (it can be the same as another's), its own files, backups and reminders. Choose one on the lock screen, or **New vault…**; rename or delete them in Settings › Vaults (menu › Vaults on the phone). Deleting one asks for its exact name and its master password.
